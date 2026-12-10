@@ -78,23 +78,50 @@ LAYOUT = """<!doctype html>
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <title>Fachbegriff-Quiz Cloud</title>
   <link rel="icon" href="data:,">
+  <script>
+    // Gespeicherte Wahl sofort anwenden, damit die Seite nicht kurz hell aufblitzt.
+    try { var t = localStorage.getItem("theme"); if (t) document.documentElement.dataset.theme = t; } catch (e) {}
+  </script>
   <style>
-    :root { --gruen: #4a9038; --dunkel: #1e3a5f; --hell: #f2f7f0; --rot: #c62828; }
+    :root {
+      color-scheme: light;
+      --gruen: #4a9038; --kopf: #4a9038; --titel: #1e3a5f; --knopf: #1e3a5f; --rot: #c62828;
+      --bg: #eef1ec; --text: #262626; --karte: #fff; --rand: #d6ddd3; --hell: #f2f7f0;
+      --gedimmt: #555; --fuss: #666; --schatten: rgba(0,0,0,.08);
+    }
+    /* Dark Mode: folgt der Systemeinstellung, ausser man hat «Hell» gewählt ... */
+    @media (prefers-color-scheme: dark) {
+      :root:not([data-theme="light"]) {
+        color-scheme: dark;
+        --gruen: #6cc154; --kopf: #2f5e25; --titel: #9cc3ef; --knopf: #3b6ea5; --rot: #ef6b6b;
+        --bg: #121612; --text: #e6e9e4; --karte: #1d231d; --rand: #334033; --hell: #243024;
+        --gedimmt: #aab3a8; --fuss: #8f998d; --schatten: rgba(0,0,0,.4);
+      }
+    }
+    /* ... oder man hat ihn mit dem Knopf eingeschaltet. */
+    :root[data-theme="dark"] {
+      color-scheme: dark;
+      --gruen: #6cc154; --kopf: #2f5e25; --titel: #9cc3ef; --knopf: #3b6ea5; --rot: #ef6b6b;
+      --bg: #121612; --text: #e6e9e4; --karte: #1d231d; --rand: #334033; --hell: #243024;
+      --gedimmt: #aab3a8; --fuss: #8f998d; --schatten: rgba(0,0,0,.4);
+    }
     * { box-sizing: border-box; }
     body { font-family: system-ui, -apple-system, "Segoe UI", sans-serif; margin: 0;
-           background: #eef1ec; color: #262626; line-height: 1.5; }
-    header { background: var(--gruen); color: #fff; padding: 1.5rem 1rem; text-align: center; }
+           background: var(--bg); color: var(--text); line-height: 1.5; }
+    header { position: relative; background: var(--kopf); color: #fff; padding: 1.5rem 1rem; text-align: center; }
     header h1 { margin: 0; font-size: 1.6rem; }
     header p { margin: .25rem 0 0; opacity: .9; }
+    #theme-toggle { position: absolute; top: .75rem; right: .75rem; padding: .35rem .75rem; font-size: .85rem;
+                    background: rgba(255,255,255,.15); border: 1px solid rgba(255,255,255,.5); }
     main { max-width: 720px; margin: 1.5rem auto; padding: 0 1rem; }
-    .karte { background: #fff; border-radius: 8px; padding: 1.25rem; margin-bottom: 1rem;
-             box-shadow: 0 1px 3px rgba(0,0,0,.08); }
-    .karte h2 { margin: 0 0 .75rem; font-size: 1.05rem; color: var(--dunkel); }
-    label { display: block; padding: .5rem .75rem; margin: .35rem 0; border: 1px solid #d6ddd3;
+    .karte { background: var(--karte); border-radius: 8px; padding: 1.25rem; margin-bottom: 1rem;
+             box-shadow: 0 1px 3px var(--schatten); }
+    .karte h2 { margin: 0 0 .75rem; font-size: 1.05rem; color: var(--titel); }
+    label { display: block; padding: .5rem .75rem; margin: .35rem 0; border: 1px solid var(--rand);
             border-radius: 6px; cursor: pointer; }
     label:hover { background: var(--hell); }
     input[type=radio] { margin-right: .5rem; accent-color: var(--gruen); }
-    button, .knopf { background: var(--dunkel); color: #fff; border: 0; border-radius: 6px;
+    button, .knopf { background: var(--knopf); color: #fff; border: 0; border-radius: 6px;
                      padding: .75rem 1.5rem; font-size: 1rem; cursor: pointer; text-decoration: none;
                      display: inline-block; }
     button:hover, .knopf:hover { opacity: .9; }
@@ -106,12 +133,13 @@ LAYOUT = """<!doctype html>
     .status { font-weight: 600; }
     .richtig .status { color: var(--gruen); }
     .falsch .status { color: var(--rot); }
-    .erklaerung { color: #555; font-size: .95rem; margin: .5rem 0 0; }
-    footer { text-align: center; color: #666; font-size: .8rem; padding: 1.5rem 1rem 2rem; }
+    .erklaerung { color: var(--gedimmt); font-size: .95rem; margin: .5rem 0 0; }
+    footer { text-align: center; color: var(--fuss); font-size: .8rem; padding: 1.5rem 1rem 2rem; }
   </style>
 </head>
 <body>
   <header>
+    <button type="button" id="theme-toggle" aria-label="Dark Mode umschalten">Dunkel</button>
     <h1>Fachbegriff-Quiz Cloud</h1>
     <p>5 Fragen zu Chat · Code · Container · Cloud</p>
   </header>
@@ -119,6 +147,27 @@ LAYOUT = """<!doctype html>
     {{ inhalt | safe }}
   </main>
   <footer>Version {{ version }}</footer>
+  <script>
+    (function () {
+      var root = document.documentElement, knopf = document.getElementById("theme-toggle");
+      function istDunkel() {
+        return root.dataset.theme ? root.dataset.theme === "dark"
+                                  : window.matchMedia("(prefers-color-scheme: dark)").matches;
+      }
+      function beschriften() {
+        knopf.textContent = istDunkel() ? "☀️ Hell" : "🌙 Dunkel";
+        knopf.setAttribute("aria-pressed", String(istDunkel()));
+      }
+      knopf.addEventListener("click", function () {
+        root.dataset.theme = istDunkel() ? "light" : "dark";
+        try { localStorage.setItem("theme", root.dataset.theme); } catch (e) {}
+        beschriften();
+      });
+      // Systemeinstellung kann sich ändern, während die Seite offen ist (z. B. abends).
+      window.matchMedia("(prefers-color-scheme: dark)").addEventListener("change", beschriften);
+      beschriften();
+    })();
+  </script>
 </body>
 </html>"""
 

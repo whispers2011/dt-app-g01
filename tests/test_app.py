@@ -24,6 +24,18 @@ def test_start_page(client):
     assert "Version lokal" in html
 
 
+def test_dark_mode(client):
+    html = client.get("/").get_data(as_text=True)
+    assert "prefers-color-scheme: dark" in html
+    assert ':root[data-theme="dark"]' in html
+    assert 'id="theme-toggle"' in html
+
+
+def test_dark_mode_on_result_page(client):
+    html = client.post("/auswertung", data={}).get_data(as_text=True)
+    assert 'id="theme-toggle"' in html
+
+
 def test_version_from_env(client, monkeypatch):
     monkeypatch.setenv("APP_VERSION", "a1b2c3d")
     assert "Version a1b2c3d" in client.get("/").get_data(as_text=True)
